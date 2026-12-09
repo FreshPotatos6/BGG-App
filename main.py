@@ -2416,8 +2416,8 @@ function getExtrasPool() {
 
     function launchGame(gameType) {
       const pool = getExtrasPool();
-      if (!pool || pool.length === 0) {
-        alert("No games available in current filter selection!");
+      if (pool.length < 2 && gameType !== 'tier_maker') {
+        alert("Please select filters that leave at least 2 games available to play!");
         return;
       }
       document.getElementById('arcade-view-launcher').style.display = 'none';
@@ -2425,351 +2425,390 @@ function getExtrasPool() {
       container.style.display = 'block';
       container.innerHTML = '';
 
-      if (gameType === 'tier_maker') renderTierMaker(container, pool);
-      else if (gameType === 'blind_ranking') renderBlindRanking(container, pool);
-      else if (gameType === 'guess_game') renderGuessGame(container, pool);
-      else if (gameType === 'higher_lower') renderHigherLower(container, pool);
+      if (gameType === 'tier_maker') initTierMaker(container);
+      else if (gameType === 'blind_ranking') initBlindRanking(container);
+      else if (gameType === 'guess_game') initGuessGame(container);
+      else if (gameType === 'higher_lower') initHigherLower(container);
     }
 
-    /* 1. TIER MAKER WITH SEARCH */
-    function renderTierMaker(container, pool) {
-      container.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-          <h3 style="color:var(--yellow); text-transform:uppercase;">📊 Tier Maker</h3>
-          <button class="game-btn" onclick="returnToArcadeMenu()">← Back to Extras</button>
-        </div>
-        <div style="margin-bottom:12px;">
-          <input type="text" id="tier-search-input" class="global-search-input" placeholder="Search games to rank..." oninput="filterTierPool()">
-        </div>
-        <div id="tier-rows-container">
-          <div class="tier-row"><div class="tier-header tier-s" contenteditable="true">S</div><div class="tier-dropzone" ondragover="allowDrop(event)" ondrop="dropTier(event)"></div></div>
-          <div class="tier-row"><div class="tier-header tier-a" contenteditable="true">A</div><div class="tier-dropzone" ondragover="allowDrop(event)" ondrop="dropTier(event)"></div></div>
-          <div class="tier-row"><div class="tier-header tier-b" contenteditable="true">B</div><div class="tier-dropzone" ondragover="allowDrop(event)" ondrop="dropTier(event)"></div></div>
-          <div class="tier-row"><div class="tier-header tier-c" contenteditable="true">C</div><div class="tier-dropzone" ondragover="allowDrop(event)" ondrop="dropTier(event)"></div></div>
-          <div class="tier-row"><div class="tier-header tier-d" contenteditable="true">D</div><div class="tier-dropzone" ondragover="allowDrop(event)" ondrop="dropTier(event)"></div></div>
-          <div class="tier-row"><div class="tier-header tier-e" contenteditable="true">E</div><div class="tier-dropzone" ondragover="allowDrop(event)" ondrop="dropTier(event)"></div></div>
-        </div>
-        <div style="margin-top:14px; font-weight:800; color:var(--turquoise);">UNRANKED POOL (${pool.length} Games)</div>
-        <div id="tier-pool-dropzone" class="tier-dropzone" style="min-height:90px; background:var(--panel-bg); border:2px dashed var(--purple-border); border-radius:8px; padding:8px; margin-top:6px;" ondragover="allowDrop(event)" ondrop="dropTier(event)">
+    function renderArcadeHeader(title, poolCount) {
+      return `
+        <div style="display:flex; justify-shadow:space-between; align-items:center; border-bottom:2px dashed var(--purple-border); padding-bottom:10px; margin-bottom:12px; gap:8px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button class="game-btn" onclick="returnToArcadeMenu()" style="padding:4px 8px; font-size:0.8rem;">◀ Back</button>
+            <h3 style="color:var(--yellow); font-size:1.1rem; text-transform:uppercase;">${title}</h3>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:0.75rem; color:var(--text-muted); font-weight:bold;">Pool: ${poolCount} Games</span>
+            <button class="game-btn" onclick="document.getElementById('toggle-filters-btn').click(); closeGamesArcadeModal();" style="padding:4px 8px; font-size:0.8rem; background:var(--purple-border); color:#fff;">⚙️ Filters</button>
+          </div>
         </div>
       `;
+    }
 
+    /* 1. TIER MAKER MODULE */
+    function initTierMaker(container) {
+      const pool = getExtrasPool();
+      container.innerHTML = `
+        ${renderArcadeHeader('📊 Tier Maker', pool.length)}
+        <div style="margin-bottom:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="game-btn" onclick="resetTierMakerPool()">Reset Pool</button>
+        </div>
+        <div id="tier-rows-container">
+          <div class="tier-row"><div class="tier-header tier-s" contenteditable="true">S</div><div class="tier-dropzone" ondragover="allowDrop(event)" ondrop="dropTierItem(event)"></div></div>
+          <div class="tier-row"><div class="tier-header tier-a" contenteditable="true">A</div><div class="tier-dropzone" ondragover="allowDrop(event)" ondrop="dropTierItem(event)"></div></div>
+          <div class="tier-row"><div class="tier-header tier-b" contenteditable="true">B</div><div class="tier-dropzone" ondragover="allowDrop(event)" ondrop="dropTierItem(event)"></div></div>
+          <div class="tier-row"><div class="tier-header tier-c" contenteditable="true">C</div><div class="tier-dropzone" ondragover="allowDrop(event)" ondrop="dropTierItem(event)"></div></div>
+          <div class="tier-row"><div class="tier-header tier-d" contenteditable="true">D</div><div class="tier-dropzone" ondragover="allowDrop(event)" ondrop="dropTierItem(event)"></div></div>
+          <div class="tier-row"><div class="tier-header tier-e" contenteditable="true">E</div><div class="tier-dropzone" ondragover="allowDrop(event)" ondrop="dropTierItem(event)"></div></div>
+        </div>
+        <div style="margin-top:10px; background:var(--panel-bg); border:1px solid var(--purple-border); border-radius:8px; padding:8px;">
+          <div style="font-size:0.8rem; font-weight:bold; color:var(--turquoise); margin-bottom:6px;">Unranked Games Pool:</div>
+          <div id="tier-pool-dropzone" class="tier-dropzone" style="min-height:90px; max-height:200px; overflow-y:auto;" ondragover="allowDrop(event)" ondrop="dropTierItem(event)"></div>
+        </div>
+      `;
+      populateTierPool(pool);
+    }
+
+    function populateTierPool(pool) {
       const poolZone = document.getElementById('tier-pool-dropzone');
+      poolZone.innerHTML = '';
       pool.forEach(g => {
         const item = document.createElement('div');
         item.className = 'tier-item';
         item.draggable = true;
-        item.id = 'tier-item-' + g.id;
-        item.dataset.title = g.title.toLowerCase();
-        item.ondragstart = (e) => { e.dataTransfer.setData("text/plain", item.id); };
+        item.id = `tier-game-${g.id}`;
         item.title = g.title;
-        item.innerHTML = `<img src="${g.thumbnail || g.image}" alt="${g.title}">`;
+        item.ondragstart = (e) => e.dataTransfer.setData("text/plain", item.id);
+        item.innerHTML = `<img src="${g.thumbnail || g.image}" alt="${g.title}" style="pointer-events:none;">`;
         poolZone.appendChild(item);
       });
     }
 
-    function filterTierPool() {
-      const q = (document.getElementById('tier-search-input').value || '').toLowerCase().trim();
-      const items = document.querySelectorAll('#tier-pool-dropzone .tier-item');
-      items.forEach(item => {
-        const title = item.dataset.title || '';
-        item.style.display = title.includes(q) ? 'block' : 'none';
-      });
+    function resetTierMakerPool() {
+      populateTierPool(getExtrasPool());
+      document.querySelectorAll('#tier-rows-container .tier-dropzone').forEach(dz => dz.innerHTML = '');
     }
 
     function allowDrop(ev) { ev.preventDefault(); }
-    function dropTier(ev) {
+    function dropTierItem(ev) {
       ev.preventDefault();
-      const data = ev.dataTransfer.getData("text/plain");
-      const draggedEl = document.getElementById(data);
-      if (draggedEl) {
-        let dropTarget = ev.target;
-        if (!dropTarget.classList.contains('tier-dropzone')) {
-          dropTarget = dropTarget.closest('.tier-dropzone');
+      const id = ev.dataTransfer.getData("text/plain");
+      const el = document.getElementById(id);
+      if (el) {
+        let target = ev.target;
+        while (target && !target.classList.contains('tier-dropzone')) {
+          target = target.parentElement;
         }
-        if (dropTarget) dropTarget.appendChild(draggedEl);
+        if (target) target.appendChild(el);
       }
     }
 
-    /* 2. BLIND RANKING */
-    let blindCurrentIndex = 0;
-    let blindQueue = [];
-    let blindSlots = Array(10).fill(null);
-
-    function renderBlindRanking(container, pool) {
-      blindQueue = [...pool].sort(() => 0.5 - Math.random()).slice(0, 10);
-      blindCurrentIndex = 0;
-      blindSlots = Array(10).fill(null);
+    /* 2. BLIND RANKING MODULE */
+    let blindState = { games: [], index: 0, slots: Array(10).fill(null) };
+    function initBlindRanking(container) {
+      const pool = [...getExtrasPool()].sort(() => Math.random() - 0.5);
+      const gameList = pool.slice(0, 10);
+      blindState = { games: gameList, index: 0, slots: Array(10).fill(null) };
 
       container.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-          <h3 style="color:var(--yellow); text-transform:uppercase;">🎲 Blind Ranking (1 to 10)</h3>
-          <button class="game-btn" onclick="returnToArcadeMenu()">← Back to Extras</button>
-        </div>
-        <div id="blind-active-area" class="game-status-bar" style="flex-direction:column; gap:8px; text-align:center;">
-        </div>
-        <div class="blind-grid-columns" id="blind-slots-container">
-        </div>
+        ${renderArcadeHeader('🎲 Blind Ranking', pool.length)}
+        <div id="blind-active-area"></div>
       `;
-      updateBlindUI();
+      renderBlindStep();
     }
 
-    function updateBlindUI() {
+    function renderBlindStep() {
       const activeArea = document.getElementById('blind-active-area');
-      const slotsContainer = document.getElementById('blind-slots-container');
-      if (!activeArea || !slotsContainer) return;
+      if (!activeArea) return;
 
-      if (blindCurrentIndex < blindQueue.length) {
-        const currentGame = blindQueue[blindCurrentIndex];
+      if (blindState.index >= blindState.games.length) {
         activeArea.innerHTML = `
-          <div style="font-size:0.85rem; color:var(--text-muted);">Game ${blindCurrentIndex + 1} of 10</div>
-          <div style="display:flex; align-items:center; gap:12px; justify-content:center;">
-            <img src="${currentGame.thumbnail || currentGame.image}" style="height:60px; object-fit:contain; border-radius:4px;">
-            <div style="font-size:1.1rem; font-weight:900; color:var(--yellow);">${currentGame.title}</div>
+          <div style="text-align:center; padding:15px; background:var(--panel-bg); border-radius:12px; border:2px solid var(--turquoise);">
+            <h3 style="color:var(--yellow); font-size:1.3rem; margin-bottom:8px;">🎉 Ranking Complete!</h3>
+            <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:12px;">Here is your finalized top 10 list:</p>
+            <div style="max-width:350px; margin:0 auto; text-align:left;">
+              ${blindState.slots.map((g, idx) => `<div style="padding:4px 8px; background:var(--card-bg); margin-bottom:4px; border-radius:4px; border:1px solid var(--purple-border); font-size:0.85rem; color:var(--turquoise);"><strong>#${idx + 1}:</strong> ${g ? g.title : 'Empty'}</div>`).join('')}
+            </div>
+            <button class="game-btn" onclick="initBlindRanking(document.getElementById('arcade-game-container'))" style="margin-top:14px;">Play Again</button>
           </div>
-          <div style="font-size:0.8rem; color:var(--turquoise);">Select an open slot below to rank this game!</div>
+        `;
+        return;
+      }
+
+      const currentGame = blindState.games[blindState.index];
+      let leftCol = '', rightCol = '';
+
+      for (let i = 0; i < 5; i++) {
+        leftCol += renderBlindSlotRow(i);
+      }
+      for (let i = 5; i < 10; i++) {
+        rightCol += renderBlindSlotRow(i);
+      }
+
+      activeArea.innerHTML = `
+        <div style="display:flex; flex-direction:column; align-items:center; text-align:center; background:var(--panel-bg); border:2px solid var(--purple-border); border-radius:12px; padding:12px; margin-bottom:12px;">
+          <div style="font-size:0.8rem; font-weight:bold; color:var(--magenta); text-transform:uppercase;">Game ${blindState.index + 1} of ${blindState.games.length}</div>
+          <img src="${currentGame.image || currentGame.thumbnail}" style="height:100px; object-fit:contain; border-radius:6px; margin:6px 0;">
+          <h4 style="color:var(--yellow); font-size:1.05rem;">${currentGame.title}</h4>
+        </div>
+        <div class="blind-grid-columns">
+          <div>${leftCol}</div>
+          <div>${rightCol}</div>
+        </div>
+      `;
+    }
+
+    function renderBlindSlotRow(index) {
+      const filled = blindState.slots[index];
+      if (filled) {
+        return `
+          <div style="display:flex; align-items:center; gap:8px; background:var(--panel-bg); border:1px solid var(--purple-border); border-radius:6px; padding:6px; margin-bottom:6px; opacity:0.65;">
+            <span style="font-weight:900; color:var(--yellow); width:24px;">#${index + 1}</span>
+            <span style="font-size:0.8rem; color:var(--turquoise); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${filled.title}</span>
+          </div>
         `;
       } else {
-        activeArea.innerHTML = `
-          <div style="font-size:1.2rem; font-weight:900; color:var(--yellow);">🎉 Ranking Complete!</div>
-          <button class="game-btn" onclick="launchGame('blind_ranking')" style="margin-top:4px;">Play Again 🎲</button>
+        return `
+          <div style="display:flex; align-items:center; gap:8px; background:var(--card-bg); border:2px dashed var(--turquoise); border-radius:6px; padding:6px; margin-bottom:6px;">
+            <span style="font-weight:900; color:var(--yellow); width:24px;">#${index + 1}</span>
+            <button class="game-btn" onclick="assignBlindSlot(${index})" style="padding:3px 8px; font-size:0.75rem; flex:1;">Place Here</button>
+          </div>
         `;
-      }
-
-      slotsContainer.innerHTML = '';
-      for (let i = 0; i < 10; i++) {
-        const slotGame = blindSlots[i];
-        const slotBox = document.createElement('div');
-        slotBox.className = 'hl-card';
-        slotBox.style.width = '100%';
-        slotBox.style.padding = '8px';
-        slotBox.style.flexDirection = 'row';
-        slotBox.style.justify-content = 'flex-start';
-        slotBox.style.gap = '10px';
-
-        if (slotGame) {
-          slotBox.style.cursor = 'default';
-          slotBox.innerHTML = `
-            <div style="font-weight:900; font-size:1.2rem; color:var(--magenta); width:25px;">#${i + 1}</div>
-            <img src="${slotGame.thumbnail || slotGame.image}" style="height:40px; margin:0; width:40px; object-fit:contain;">
-            <div style="font-size:0.85rem; font-weight:800; color:var(--text); text-align:left; flex:1;">${slotGame.title}</div>
-          `;
-        } else {
-          slotBox.innerHTML = `
-            <div style="font-weight:900; font-size:1.2rem; color:var(--turquoise); width:25px;">#${i + 1}</div>
-            <div style="font-size:0.85rem; color:var(--text-muted); flex:1; text-align:left;">-- Empty Slot --</div>
-          `;
-          if (blindCurrentIndex < blindQueue.length) {
-            slotBox.onclick = () => {
-              blindSlots[i] = blindQueue[blindCurrentIndex];
-              blindCurrentIndex++;
-              updateBlindUI();
-            };
-          }
-        }
-        slotsContainer.appendChild(slotBox);
       }
     }
 
-    /* 3. GUESS THE GAME (INLINE FEEDBACK & VERY HIGH ZOOM) */
-    let guessTarget = null;
-    let guessCluesRevealed = 1;
+    function assignBlindSlot(slotIndex) {
+      if (blindState.slots[slotIndex] !== null) return;
+      blindState.slots[slotIndex] = blindState.games[blindState.index];
+      blindState.index++;
+      renderBlindStep();
+    }
 
-    function renderGuessGame(container, pool) {
-      guessTarget = pool[Math.floor(Math.random() * pool.length)];
-      guessCluesRevealed = 1;
+    /* 3. GUESS THE GAME MODULE */
+    let guessState = { game: null, clueStage: 0, mode: 'blur' };
+    function initGuessGame(container) {
+      const pool = getExtrasPool();
+      const targetGame = pool[Math.floor(Math.random() * pool.length)];
+      guessState = { game: targetGame, clueStage: 0, mode: guessState.mode || 'blur' };
 
       container.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-          <h3 style="color:var(--yellow); text-transform:uppercase;">🔎 Guess the Game</h3>
-          <button class="game-btn" onclick="returnToArcadeMenu()">← Back to Extras</button>
+        ${renderArcadeHeader('🔎 Guess the Game', pool.length)}
+        <div id="guess-game-area"></div>
+      `;
+      renderGuessStep();
+    }
+
+    function setGuessMode(mode) {
+      guessState.mode = mode;
+      renderGuessStep();
+    }
+
+    function renderGuessStep() {
+      const area = document.getElementById('guess-game-area');
+      if (!area) return;
+
+      const g = guessState.game;
+      const stage = guessState.clueStage;
+
+      let modeStyle = '';
+      if (guessState.mode === 'blur') {
+        const blurAmount = Math.max(0, 24 - (stage * 4.8));
+        modeStyle = `filter: blur(${blurAmount}px); transition: filter 0.3s ease; transform: scale(1);`;
+      } else {
+        const zoomScale = Math.max(1, 3.5 - (stage * 0.5));
+        modeStyle = `transform: scale(${zoomScale}); transition: transform 0.3s ease; filter: blur(0px);`;
+      }
+
+      let cluesHtml = '';
+      if (stage >= 1) cluesHtml += `<div><strong>Player Count:</strong> ${g.min_players} - ${g.max_players} Players</div>`;
+      if (stage >= 2) cluesHtml += `<div><strong>Year Published:</strong> ${g.year || 'Unknown'}</div>`;
+      if (stage >= 3) cluesHtml += `<div><strong>Playtime:</strong> ${g.playing_time_raw || g.playing_time || 'Unknown'} mins</div>`;
+      if (stage >= 4) cluesHtml += `<div><strong>Weight / Complexity:</strong> ${g.weight} / 5.0</div>`;
+      if (stage >= 5) cluesHtml += `<div><strong>BGG Rating:</strong> ${g.bgg_rating}</div>`;
+
+      area.innerHTML = `
+        <div style="display:flex; justify-content:center; gap:8px; margin-bottom:12px;">
+          <button class="game-btn" onclick="setGuessMode('blur')" style="padding:4px 10px; font-size:0.75rem; background:${guessState.mode === 'blur' ? 'var(--magenta)' : 'var(--panel-bg)'};">💧 Blur Mode</button>
+          <button class="game-btn" onclick="setGuessMode('zoom')" style="padding:4px 10px; font-size:0.75rem; background:${guessState.mode === 'zoom' ? 'var(--magenta)' : 'var(--panel-bg)'};">🔍 Zoom Mode</button>
         </div>
-        <div class="game-board">
-          <div style="position:relative; height:240px; background:var(--card-bg); border:2px solid var(--purple-border); border-radius:12px; overflow:hidden; display:flex; align-items:center; justify-content:center;">
-            <div id="guess-img-wrapper" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; overflow:hidden;">
-              <img id="guess-image-display" src="${guessTarget.image || guessTarget.thumbnail}" style="max-height:100%; transition:all 0.4s ease; transform:scale(8); transform-origin:center center;">
-            </div>
-          </div>
 
-          <div id="guess-inline-feedback" style="min-height:24px; font-weight:800; text-align:center; color:var(--turquoise);"></div>
+        <div style="height:170px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#000; border-radius:8px; border:2px solid var(--purple-border); margin-bottom:12px; position:relative;">
+          <img src="${g.image || g.thumbnail}" style="max-height:100%; object-fit:contain; ${modeStyle}">
+        </div>
 
-          <div class="autocomplete-wrapper">
-            <input type="text" id="guess-input" class="global-search-input" placeholder="Type game title..." autocomplete="off">
-            <div id="guess-autocomplete" class="autocomplete-list" style="display:none;"></div>
-          </div>
+        <div style="background:var(--panel-bg); border:1px solid var(--purple-border); border-radius:8px; padding:10px; font-size:0.85rem; color:var(--turquoise); margin-bottom:12px; min-height:85px;">
+          <div style="font-weight:bold; color:var(--yellow); text-transform:uppercase; margin-bottom:4px; font-size:0.75rem;">Revealed Clues (${stage}/5):</div>
+          ${cluesHtml || '<div style="color:var(--text-muted); font-style:italic;">No textual clues revealed yet. Image only!</div>'}
+        </div>
 
-          <div style="display:flex; gap:8px;">
-            <button class="game-btn" style="flex:1;" onclick="submitGuess()">Submit Guess</button>
-            <button class="game-btn" style="flex:1; background:var(--yellow); color:#000;" onclick="revealNextClue()">Give Clue (${guessCluesRevealed}/4)</button>
-          </div>
+        <div class="autocomplete-wrapper" style="margin-bottom:10px;">
+          <input type="text" id="guess-input" autocomplete="off" placeholder="Type game title..." style="width:100%; padding:8px 12px; border-radius:6px; background:var(--panel-bg); color:var(--text); border:1px solid var(--purple-border); font-size:0.9rem;">
+          <div id="guess-autocomplete" class="autocomplete-list"></div>
+        </div>
 
-          <div id="guess-clues-box" style="background:var(--panel-bg); border:1px solid var(--purple-border); border-radius:8px; padding:10px; font-size:0.85rem; display:flex; flex-direction:column; gap:4px;">
-            <div style="color:var(--yellow); font-weight:800;">CLUES REVEALED:</div>
-            <div id="clue-1">• Published Year: ${guessTarget.year || 'Unknown'}</div>
-            <div id="clue-2" style="display:none;">• Weight: ${guessTarget.weight} / BGG Rating: ${guessTarget.bgg_rating}</div>
-            <div id="clue-3" style="display:none;">• Categories: ${(guessTarget.categories || []).join(', ')}</div>
-            <div id="clue-4" style="display:none;">• Designer: ${guessTarget.designer}</div>
-          </div>
+        <div style="display:flex; gap:8px;">
+          <button class="game-btn" onclick="submitGuess()" style="flex:1;">Submit Guess</button>
+          ${stage < 5 ? `<button class="game-btn" onclick="revealNextClue()" style="background:var(--panel-bg); color:var(--yellow); border:1px solid var(--yellow);">Next Clue (+1)</button>` : ''}
+          <button class="game-btn" onclick="giveUpGuess()" style="background:var(--panel-bg); color:var(--magenta); border:1px solid var(--magenta);">Give Up</button>
         </div>
       `;
 
+      setupGuessAutocomplete();
+    }
+
+    function setupGuessAutocomplete() {
       const input = document.getElementById('guess-input');
-      const autoBox = document.getElementById('guess-autocomplete');
+      const list = document.getElementById('guess-autocomplete');
+      if (!input || !list) return;
+
       input.addEventListener('input', () => {
         const val = input.value.toLowerCase().trim();
-        if (!val) { autoBox.style.display = 'none'; return; }
+        list.innerHTML = '';
+        if (!val) return;
+
+        const pool = getExtrasPool();
         const matches = pool.filter(g => g.title.toLowerCase().includes(val)).slice(0, 6);
-        if (matches.length === 0) { autoBox.style.display = 'none'; return; }
-        autoBox.innerHTML = '';
         matches.forEach(m => {
-          const div = document.createElement('div');
-          div.className = 'autocomplete-item';
-          div.innerText = m.title;
-          div.onclick = () => { input.value = m.title; autoBox.style.display = 'none'; };
-          autoBox.appendChild(div);
+          const item = document.createElement('div');
+          item.className = 'autocomplete-item';
+          item.innerText = m.title;
+          item.onclick = () => {
+            input.value = m.title;
+            list.innerHTML = '';
+          };
+          list.appendChild(item);
         });
-        autoBox.style.display = 'block';
       });
     }
 
-    function updateGuessZoom() {
-      const img = document.getElementById('guess-image-display');
-      if (!img) return;
-      if (guessCluesRevealed === 1) img.style.transform = 'scale(8)';
-      else if (guessCluesRevealed === 2) img.style.transform = 'scale(4.5)';
-      else if (guessCluesRevealed === 3) img.style.transform = 'scale(2.2)';
-      else img.style.transform = 'scale(1)';
-    }
-
     function revealNextClue() {
-      if (guessCluesRevealed < 4) {
-        guessCluesRevealed++;
-        document.getElementById(`clue-${guessCluesRevealed}`).style.display = 'block';
-        updateGuessZoom();
+      if (guessState.clueStage < 5) {
+        guessState.clueStage++;
+        renderGuessStep();
       }
     }
 
     function submitGuess() {
-      const val = (document.getElementById('guess-input').value || '').trim().toLowerCase();
-      const feedback = document.getElementById('guess-inline-feedback');
-      if (!val) return;
+      const input = document.getElementById('guess-input');
+      if (!input) return;
+      const userVal = input.value.trim().toLowerCase();
+      const actualVal = guessState.game.title.trim().toLowerCase();
 
-      if (val === guessTarget.title.toLowerCase()) {
-        const img = document.getElementById('guess-image-display');
-        if (img) img.style.transform = 'scale(1)';
-        feedback.style.color = 'var(--yellow)';
-        feedback.innerHTML = `🎉 Correct! The game was <b>${guessTarget.title}</b>! <button class="game-btn" onclick="launchGame('guess_game')" style="margin-left:8px; padding:4px 8px;">Next Game 🎲</button>`;
+      if (userVal === actualVal) {
+        finishGuessGame(true);
       } else {
-        feedback.style.color = 'var(--magenta)';
-        feedback.innerText = `❌ "${document.getElementById('guess-input').value}" is incorrect. Try again or reveal a clue!`;
-        revealNextClue();
+        alert("Not quite! Try another guess or reveal the next clue.");
       }
     }
 
-    /* 4. HIGHER OR LOWER WITH LONGEST STREAK */
-    let hlStreak = 0;
-    let hlLongestStreak = parseInt(localStorage.getItem('hl_longest_streak') || '0', 10);
-    let hlCardA = null;
-    let hlCardB = null;
-    let hlMetric = 'user_rating';
+    function giveUpGuess() {
+      finishGuessGame(false);
+    }
 
-    function renderHigherLower(container, pool) {
-      if (pool.length < 2) {
-        container.innerHTML = `<div style="padding:20px; text-align:center;">Not enough games in current pool to play Higher/Lower!</div>`;
-        return;
-      }
-      hlStreak = 0;
-      const shuffled = [...pool].sort(() => 0.5 - Math.random());
-      hlCardA = shuffled[0];
-      hlCardB = shuffled[1];
+    function finishGuessGame(isCorrect) {
+      const area = document.getElementById('guess-game-area');
+      const g = guessState.game;
+      area.innerHTML = `
+        <div style="text-align:center; padding:15px; background:var(--panel-bg); border-radius:12px; border:2px solid ${isCorrect ? 'var(--turquoise)' : 'var(--magenta)'};">
+          <h3 style="color:${isCorrect ? 'var(--turquoise)' : 'var(--magenta)'}; font-size:1.3rem; margin-bottom:8px;">${isCorrect ? '🎉 Correct!' : '❌ Game Over!'}</h3>
+          <img src="${g.image || g.thumbnail}" style="height:120px; object-fit:contain; border-radius:6px; margin:8px 0;">
+          <h4 style="color:var(--yellow); font-size:1.1rem; margin-bottom:12px;">${g.title}</h4>
+          <button class="game-btn" onclick="initGuessGame(document.getElementById('arcade-game-container'))">Play Again</button>
+        </div>
+      `;
+    }
 
+    /* 4. HIGHER OR LOWER MODULE */
+    let hlState = { gameA: null, gameB: null, metric: 'weight', score: 0 };
+    function initHigherLower(container) {
+      hlState.score = 0;
+      hlState.metric = document.getElementById('hl-metric-select') ? document.getElementById('hl-metric-select').value : 'weight';
       container.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-          <h3 style="color:var(--yellow); text-transform:uppercase;">📈 Higher or Lower</h3>
-          <button class="game-btn" onclick="returnToArcadeMenu()">← Back to Extras</button>
-        </div>
-        <div class="game-status-bar">
-          <div>Streak: <span id="hl-streak" style="color:var(--yellow); font-size:1.1rem;">0</span></div>
-          <div>Longest Streak: <span id="hl-best-streak" style="color:var(--magenta); font-size:1.1rem;">${hlLongestStreak}</span></div>
-          <div>
-            <select id="hl-metric-select" onchange="changeHLMetric(this.value)" style="padding:2px 6px;">
-              <option value="user_rating" selected>Luke's Rating</option>
-              <option value="bgg_rating">BGG Rating</option>
-              <option value="weight">Weight</option>
-              <option value="playing_time">Playtime</option>
-              <option value="popularity_owned">Popularity</option>
-            </select>
-          </div>
-        </div>
-        <div class="hl-container" id="hl-board">
-        </div>
+        <div id="hl-header-slot"></div>
+        <div id="hl-game-area"></div>
       `;
-      updateHLBoard(pool);
+      drawHLRound();
     }
 
-    function changeHLMetric(val) {
-      hlMetric = val;
+    function drawHLRound() {
       const pool = getExtrasPool();
-      updateHLBoard(pool);
+      const idxA = Math.floor(Math.random() * pool.length);
+      let idxB = Math.floor(Math.random() * pool.length);
+      while (idxB === idxA && pool.length > 1) {
+        idxB = Math.floor(Math.random() * pool.length);
+      }
+
+      hlState.gameA = pool[idxA];
+      hlState.gameB = pool[idxB];
+
+      renderHLStep();
     }
 
-    function getHLMetricLabel() {
-      if (hlMetric === 'user_rating') return "Luke's Rating";
-      if (hlMetric === 'bgg_rating') return "BGG Rating";
-      if (hlMetric === 'weight') return "Weight";
-      if (hlMetric === 'playing_time') return "Playtime (Min)";
-      if (hlMetric === 'popularity_owned') return "Popularity";
-      return hlMetric;
-    }
+    function renderHLStep() {
+      const headerSlot = document.getElementById('hl-header-slot');
+      const area = document.getElementById('hl-game-area');
+      if (!headerSlot || !area) return;
 
-    function updateHLBoard(pool) {
-      const board = document.getElementById('hl-board');
-      if (!board) return;
-      const metricLabel = getHLMetricLabel();
-      const valA = hlCardA[hlMetric];
+      const pool = getExtrasPool();
+      headerSlot.innerHTML = renderArcadeHeader(`📈 Higher or Lower (Score: ${hlState.score})`, pool.length);
 
-      board.innerHTML = `
-        <div class="hl-card" style="cursor:default;">
-          <img src="${hlCardA.thumbnail || hlCardA.image}">
-          <div style="font-weight:900; color:var(--yellow); font-size:1.05rem;">${hlCardA.title}</div>
-          <div style="margin-top:8px; font-size:0.85rem; color:var(--turquoise);">${metricLabel}:</div>
-          <div style="font-size:1.4rem; font-weight:900; color:var(--yellow);">${valA}</div>
+      let metricLabel = 'Weight / Complexity';
+      if (hlState.metric === 'bgg_rating') metricLabel = 'BGG Rating';
+      if (hlState.metric === 'user_rating') metricLabel = "Luke's Rating";
+      if (hlState.metric === 'playing_time') metricLabel = 'Playtime (Minutes)';
+      if (hlState.metric === 'year') metricLabel = 'Year Published';
+
+      area.innerHTML = `
+        <div style="display:flex; justify-content:center; align-items:center; gap:8px; margin-bottom:10px;">
+          <label style="font-size:0.8rem; color:var(--turquoise); font-weight:bold;">Compare By:</label>
+          <select id="hl-metric-select" onchange="hlState.metric = this.value; drawHLRound();" style="padding:4px 8px; font-size:0.8rem;">
+            <option value="weight" ${hlState.metric === 'weight' ? 'selected' : ''}>Weight / Complexity</option>
+            <option value="bgg_rating" ${hlState.metric === 'bgg_rating' ? 'selected' : ''}>BGG Rating</option>
+            <option value="user_rating" ${hlState.metric === 'user_rating' ? 'selected' : ''}>Luke's Rating</option>
+            <option value="playing_time" ${hlState.metric === 'playing_time' ? 'selected' : ''}>Playtime</option>
+            <option value="year" ${hlState.metric === 'year' ? 'selected' : ''}>Year Published</option>
+          </select>
         </div>
 
-        <div class="hl-card" style="cursor:default;">
-          <img src="${hlCardB.thumbnail || hlCardB.image}">
-          <div style="font-weight:900; color:var(--yellow); font-size:1.05rem;">${hlCardB.title}</div>
-          <div style="margin-top:8px; font-size:0.85rem; color:var(--turquoise);">${metricLabel} is...</div>
-          <div style="display:flex; flex-direction:column; gap:8px; width:100%; margin-top:10px;">
-            <button class="game-btn" style="background:var(--turquoise); color:#000;" onclick="guessHL(true)">HIGHER ▲</button>
-            <button class="game-btn" style="background:var(--magenta); color:#fff;" onclick="guessHL(false)">LOWER ▼</button>
+        <p style="text-align:center; color:var(--yellow); font-size:0.9rem; font-weight:bold; margin-bottom:12px;">Which game is HIGHER in <u>${metricLabel}</u>?</p>
+
+        <div class="hl-container">
+          <div class="hl-card" onclick="makeHLSelection('A')">
+            <img src="${hlState.gameA.image || hlState.gameA.thumbnail}">
+            <h4 style="color:var(--yellow); font-size:0.95rem; line-height:1.2;">${hlState.gameA.title}</h4>
+          </div>
+
+          <div class="hl-card" onclick="makeHLSelection('B')">
+            <img src="${hlState.gameB.image || hlState.gameB.thumbnail}">
+            <h4 style="color:var(--yellow); font-size:0.95rem; line-height:1.2;">${hlState.gameB.title}</h4>
           </div>
         </div>
       `;
     }
 
-    function guessHL(isHigher) {
-      const pool = getExtrasPool();
-      const valA = parseFloat(hlCardA[hlMetric]) || 0;
-      const valB = parseFloat(hlCardB[hlMetric]) || 0;
+    function makeHLSelection(choice) {
+      const valA = parseFloat(hlState.gameA[hlState.metric]) || 0;
+      const valB = parseFloat(hlState.gameB[hlState.metric]) || 0;
 
-      const correct = isHigher ? valB >= valA : valB <= valA;
-      if (correct) {
-        hlStreak++;
-        if (hlStreak > hlLongestStreak) {
-          hlLongestStreak = hlStreak;
-          localStorage.setItem('hl_longest_streak', hlLongestStreak.toString());
-        }
-        hlCardA = hlCardB;
-        const available = pool.filter(g => g.id !== hlCardA.id);
-        hlCardB = available[Math.floor(Math.random() * available.length)];
-        
-        document.getElementById('hl-streak').innerText = hlStreak;
-        document.getElementById('hl-best-streak').innerText = hlLongestStreak;
-        updateHLBoard(pool);
+      let isCorrect = false;
+      if (choice === 'A' && valA >= valB) isCorrect = true;
+      if (choice === 'B' && valB >= valA) isCorrect = true;
+
+      if (isCorrect) {
+        hlState.score++;
+        drawHLRound();
       } else {
-        alert(`Wrong! ${hlCardB.title} had a ${getHLMetricLabel()} of ${valB} (vs ${valA}). Game Over! Final Streak: ${hlStreak}`);
-        renderHigherLower(document.getElementById('arcade-game-container'), pool);
+        const area = document.getElementById('hl-game-area');
+        area.innerHTML = `
+          <div style="text-align:center; padding:15px; background:var(--panel-bg); border-radius:12px; border:2px solid var(--magenta);">
+            <h3 style="color:var(--magenta); font-size:1.3rem; margin-bottom:8px;">💥 Incorrect!</h3>
+            <p style="color:var(--text); font-size:0.9rem; margin-bottom:6px;"><strong>${hlState.gameA.title}:</strong> ${valA}</p>
+            <p style="color:var(--text); font-size:0.9rem; margin-bottom:12px;"><strong>${hlState.gameB.title}:</strong> ${valB}</p>
+            <div style="font-size:1rem; color:var(--yellow); font-weight:bold; margin-bottom:14px;">Final Score: ${hlState.score}</div>
+            <button class="game-btn" onclick="initHigherLower(document.getElementById('arcade-game-container'))">Play Again</button>
+          </div>
+        `;
       }
     }
   </script>
