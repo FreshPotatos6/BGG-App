@@ -1,0 +1,39 @@
+name: Sync Collection JSON from Google Sheet
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  sync-json:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install gspread and Google auth
+        run: pip install gspread google-auth
+
+      - name: Pull sheet and write bgg_collection.json
+        env:
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+        run: python build_json.py
+
+      - name: Commit and push if bgg_collection.json changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bgg_collection.json
+          if git diff --staged --quiet; then
+            echo "No changes to bgg_collection.json."
+          else
+            git commit -m "Sync bgg_collection.json from Google Sheet"
+            git push
+          fi
