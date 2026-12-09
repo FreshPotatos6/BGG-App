@@ -4,7 +4,7 @@ import re
 import gspread
 from google.oauth2.service_account import Credentials
 
-SPREADSHEET_ID = "epBOjwD8fSr-1DEy7FKG-t2ggheubK9Fhrul_Ui3Aqo"
+SPREADSHEET_ID = "1epBOjwD8fSr-1DEy7FKG-t2ggheubK9Fhrul_Ui3Aqo"
 SHEET_NAME = "App"
 OUTPUT_PATH = "bgg_collection.json"
 
