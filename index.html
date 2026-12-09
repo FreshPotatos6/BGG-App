@@ -840,7 +840,7 @@
       padding-right: 30px;
     }
 
-  .detail-top-row {
+.detail-top-row {
       display: flex;
       gap: 16px;
       flex-wrap: wrap;
@@ -887,9 +887,10 @@
       text-align: left;
       display: flex;
       flex-direction: column;
+      justify-content: center;
       gap: 2px;
       color: var(--text);
-      transition: border-color 0.2s ease, transform 0.15s ease, background 0.2s ease;
+      transition: border-color 0.2s ease, transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
     }
 
     .detail-criteria-card.clickable-criteria {
@@ -900,6 +901,12 @@
       border-color: var(--turquoise);
       background: rgba(114, 9, 183, 0.35);
       transform: translateY(-1px);
+    }
+
+    .detail-criteria-card.active-filter {
+      border: 2px solid var(--turquoise);
+      background: rgba(0, 245, 212, 0.12);
+      box-shadow: 0 0 10px rgba(0, 245, 212, 0.25);
     }
 
     .detail-criteria-label {
@@ -915,12 +922,6 @@
       font-weight: 800;
       color: var(--turquoise);
       word-break: break-word;
-    }
-
-    .detail-criteria-hint {
-      font-size: 0.65rem;
-      color: var(--yellow);
-      opacity: 0.85;
     }
 
     .detail-description {
@@ -988,7 +989,6 @@
     .detail-collapsible.open .detail-collapsible-arrow {
       transform: rotate(180deg);
     }
-
     .arcade-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -2264,64 +2264,131 @@ function toggleDetailCollapsible(elId) {
       if (box) box.classList.toggle('open');
     }
 
-    function syncDropdownFilterSelection(setCollection, listId, toggleId, nameKey, value) {
-      if (!value || value === 'Unknown') return;
+    function snapToStep(val, step, minVal, maxVal) {
+      const snapped = Math.round(val / step) * step;
+      const clamped = Math.max(minVal, Math.min(maxVal, snapped));
+      return Number(clamped.toFixed(2));
+    }
+
+    function getYearSliderBoundsForGame(year) {
+      const y = parseInt(year, 10);
+      if (!y || y <= 0) return null;
+      if (y < 1998) return { min: 0, max: 0 };
+      const idx = Math.max(1, Math.min(28, (y - 1998) + 1));
+      return { min: idx, max: idx };
+    }
+
+    function getCriteriaFilterState(criterion, game) {
+      if (criterion === 'year') {
+        const bounds = getYearSliderBoundsForGame(game.year);
+        if (!bounds) return { canFilter: false, isActive: false };
+        const isActive = parseInt(yMin.value, 10) === bounds.min && parseInt(yMax.value, 10) === bounds.max;
+        return { canFilter: true, isActive, ...bounds };
+      }
+
+      if (criterion === 'players') {
+        const minP = Math.max(1, Math.min(10, parseInt(game.min_players, 10) || 1));
+        const maxP = Math.max(minP, Math.min(10, parseInt(game.max_players, 10) || minP));
+        const isActive = parseInt(pMin.value, 10) === minP && parseInt(pMax.value, 10) === maxP;
+        return { canFilter: true, isActive, min: minP, max: maxP };
+      }
+
+      if (criterion === 'playtime') {
+        const mins = parseInt(game.playing_time, 10);
+        if (isNaN(mins)) return { canFilter: false, isActive: false };
+        const snapped = snapToStep(mins, 15, 0, 300);
+        const isActive = parseInt(tMin.value, 10) === snapped && parseInt(tMax.value, 10) === snapped;
+        return { canFilter: true, isActive, min: snapped, max: snapped };
+      }
+
+      if (criterion === 'weight') {
+        if (!game.weight || game.weight <= 0) return { canFilter: false, isActive: false };
+        const center = parseFloat(game.weight);
+        const minW = snapToStep(center - 0.5, 0.1, 1.0, 5.0);
+        const maxW = snapToStep(center + 0.5, 0.1, 1.0, 5.0);
+        const isActive = Math.abs(parseFloat(wMin.value) - minW) < 0.001 && Math.abs(parseFloat(wMax.value) - maxW) < 0.001;
+        return { canFilter: true, isActive, min: minW, max: maxW };
+      }
+
+      if (criterion === 'bgg_rating') {
+        if (!game.bgg_rating || game.bgg_rating <= 0) return { canFilter: false, isActive: false };
+        const center = parseFloat(game.bgg_rating);
+        const minB = snapToStep(center - 0.5, 0.5, 1.0, 10.0);
+        const maxB = snapToStep(center + 0.5, 0.5, 1.0, 10.0);
+        const isActive = Math.abs(parseFloat(bMin.value) - minB) < 0.001 && Math.abs(parseFloat(bMax.value) - maxB) < 0.001;
+        return { canFilter: true, isActive, min: minB, max: maxB };
+      }
+
+      if (criterion === 'user_rating') {
+        if (!game.user_rating || game.user_rating <= 0) return { canFilter: false, isActive: false };
+        const center = parseFloat(game.user_rating);
+        const minL = snapToStep(center - 0.5, 1, 0, 10);
+        const maxL = snapToStep(center + 0.5, 1, 0, 10);
+        const isActive = Math.abs(parseFloat(lMin.value) - minL) < 0.001 && Math.abs(parseFloat(lMax.value) - maxL) < 0.001;
+        return { canFilter: true, isActive, min: minL, max: maxL };
+      }
+
+      if (criterion === 'publisher') {
+        if (!game.publisher || game.publisher === 'Unknown') return { canFilter: false, isActive: false };
+        const isActive = selectedPublishers.size === 1 && selectedPublishers.has(game.publisher);
+        return { canFilter: true, isActive, value: game.publisher };
+      }
+
+      if (criterion === 'designer') {
+        if (!game.designer || game.designer === 'Unknown') return { canFilter: false, isActive: false };
+        const isActive = selectedDesigners.size === 1 && selectedDesigners.has(game.designer);
+        return { canFilter: true, isActive, value: game.designer };
+      }
+
+      return { canFilter: false, isActive: false };
+    }
+
+    function setDropdownSelection(setCollection, listId, toggleId, nameKey, valueOrNull) {
       setCollection.clear();
-      setCollection.add(value);
+      if (valueOrNull) setCollection.add(valueOrNull);
       const list = document.getElementById(listId);
       if (list) {
         list.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-          cb.checked = (cb.value === value);
+          cb.checked = valueOrNull ? (cb.value === valueOrNull) : false;
         });
       }
       updateDropdownToggleLabel(document.getElementById(toggleId), setCollection, nameKey);
     }
 
     function applyCriteriaFilterFromModal(criterion, game) {
+      const state = getCriteriaFilterState(criterion, game);
+      if (!state.canFilter) return;
+
+      const turningOff = state.isActive;
+
       if (criterion === 'year') {
-        if (!game.year || game.year <= 0) return;
-        const clampedYear = Math.max(1998, Math.min(2026, parseInt(game.year, 10)));
-        const sliderVal = game.year < 1998 ? 0 : (clampedYear - 1998) + 1;
-        yMin.value = sliderVal;
-        yMax.value = sliderVal;
+        yMin.value = turningOff ? 0 : state.min;
+        yMax.value = turningOff ? 28 : state.max;
         updateYearDisplay();
       } else if (criterion === 'players') {
-        const minP = Math.max(1, Math.min(10, parseInt(game.min_players, 10) || 1));
-        const maxP = Math.max(minP, Math.min(10, parseInt(game.max_players, 10) || minP));
-        pMin.value = minP;
-        pMax.value = maxP;
+        pMin.value = turningOff ? 1 : state.min;
+        pMax.value = turningOff ? 10 : state.max;
         updatePlayerDisplay();
       } else if (criterion === 'playtime') {
-        const mins = parseInt(game.playing_time, 10);
-        if (isNaN(mins)) return;
-        const snapped = Math.max(0, Math.min(300, Math.round(mins / 15) * 15));
-        tMin.value = snapped;
-        tMax.value = snapped;
+        tMin.value = turningOff ? 0 : state.min;
+        tMax.value = turningOff ? 300 : state.max;
         updateTimeDisplay();
       } else if (criterion === 'weight') {
-        if (!game.weight || game.weight <= 0) return;
-        const clampedW = Math.max(1.0, Math.min(5.0, parseFloat(game.weight.toFixed(1))));
-        wMin.value = clampedW;
-        wMax.value = clampedW;
+        wMin.value = turningOff ? 1.0 : state.min;
+        wMax.value = turningOff ? 5.0 : state.max;
         updateWeightDisplay();
       } else if (criterion === 'bgg_rating') {
-        if (!game.bgg_rating || game.bgg_rating <= 0) return;
-        const snappedBgg = Math.max(1.0, Math.min(10.0, Math.round(game.bgg_rating * 2) / 2));
-        bMin.value = snappedBgg;
-        bMax.value = snappedBgg;
+        bMin.value = turningOff ? 1 : state.min;
+        bMax.value = turningOff ? 10 : state.max;
         updateBggDisplay();
       } else if (criterion === 'user_rating') {
-        if (!game.user_rating || game.user_rating <= 0) return;
-        const roundedLuke = Math.max(0, Math.min(10, Math.round(game.user_rating)));
-        lMin.value = roundedLuke;
-        lMax.value = roundedLuke;
+        lMin.value = turningOff ? 0 : state.min;
+        lMax.value = turningOff ? 10 : state.max;
         updateLukeDisplay();
       } else if (criterion === 'publisher') {
-        if (!game.publisher || game.publisher === 'Unknown') return;
-        syncDropdownFilterSelection(selectedPublishers, 'pub-list', 'pub-toggle', 'Publishers', game.publisher);
+        setDropdownSelection(selectedPublishers, 'pub-list', 'pub-toggle', 'Publishers', turningOff ? null : state.value);
       } else if (criterion === 'designer') {
-        if (!game.designer || game.designer === 'Unknown') return;
-        syncDropdownFilterSelection(selectedDesigners, 'des-list', 'des-toggle', 'Designers', game.designer);
+        setDropdownSelection(selectedDesigners, 'des-list', 'des-toggle', 'Designers', turningOff ? null : state.value);
       }
 
       closeDetailModal();
@@ -2342,25 +2409,30 @@ function toggleDetailCollapsible(elId) {
         : `${game.playing_time || 0} mins`;
 
       const criteriaCards = [
-        { key: 'year', label: 'Year', value: game.year > 0 ? String(game.year) : 'N/A', canFilter: game.year > 0 },
-        { key: 'players', label: 'Players', value: playerText, canFilter: true },
-        { key: 'playtime', label: 'Playtime', value: playtimeText, canFilter: !isNaN(parseInt(game.playing_time, 10)) },
-        { key: 'weight', label: 'Weight', value: game.weight > 0 ? `${game.weight.toFixed(1)} / 5.0` : 'N/A', canFilter: game.weight > 0 },
-        { key: 'bgg_rating', label: 'BGG Rating', value: game.bgg_rating > 0 ? game.bgg_rating.toFixed(1) : 'N/A', canFilter: game.bgg_rating > 0 },
-        { key: 'user_rating', label: "Luke's Rating", value: game.user_rating > 0 ? game.user_rating.toFixed(1) : 'N/A', canFilter: game.user_rating > 0 },
-        { key: 'publisher', label: 'Publisher', value: game.publisher || 'Unknown', canFilter: !!(game.publisher && game.publisher !== 'Unknown') },
-        { key: 'designer', label: 'Designer', value: game.designer || 'Unknown', canFilter: !!(game.designer && game.designer !== 'Unknown') },
+        { key: 'year', label: 'Year', value: game.year > 0 ? String(game.year) : 'N/A' },
+        { key: 'players', label: 'Players', value: playerText },
+        { key: 'playtime', label: 'Playtime', value: playtimeText },
+        { key: 'weight', label: 'Weight', value: game.weight > 0 ? game.weight.toFixed(1) : 'N/A' },
+        { key: 'bgg_rating', label: 'BGG Rating', value: game.bgg_rating > 0 ? game.bgg_rating.toFixed(1) : 'N/A' },
+        { key: 'user_rating', label: "Luke's Rating", value: game.user_rating > 0 ? game.user_rating.toFixed(1) : 'N/A' },
+        { key: 'publisher', label: 'Publisher', value: game.publisher || 'Unknown' },
+        { key: 'designer', label: 'Designer', value: game.designer || 'Unknown' },
       ];
 
       const criteriaHtml = criteriaCards.map(c => {
-        const clickAttr = c.canFilter
-          ? `onclick="applyCriteriaFilterFromModal('${c.key}', currentDetailGame)" title="Filter by ${c.label}: ${c.value.replace(/"/g, '&quot;')}"`
+        const state = getCriteriaFilterState(c.key, game);
+        const classes = ['detail-criteria-card'];
+        if (state.canFilter) classes.push('clickable-criteria');
+        if (state.isActive) classes.push('active-filter');
+
+        const clickAttr = state.canFilter
+          ? `onclick="applyCriteriaFilterFromModal('${c.key}', currentDetailGame)" title="${c.label}: ${c.value.replace(/"/g, '&quot;')}"`
           : '';
+
         return `
-          <div class="detail-criteria-card ${c.canFilter ? 'clickable-criteria' : ''}" ${clickAttr}>
+          <div class="${classes.join(' ')}" ${clickAttr}>
             <span class="detail-criteria-label">${c.label}</span>
             <span class="detail-criteria-value">${c.value}</span>
-            ${c.canFilter ? `<span class="detail-criteria-hint">Click to filter</span>` : ''}
           </div>
         `;
       }).join('');
