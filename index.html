@@ -840,6 +840,155 @@
       padding-right: 30px;
     }
 
+  .detail-top-row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+
+    .detail-image-box {
+      flex: 0 0 190px;
+      max-width: 100%;
+      background: radial-gradient(circle, #1a083d 0%, #080214 100%);
+      border: 2px solid var(--purple-border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .detail-image-box img {
+      max-width: 100%;
+      max-height: 240px;
+      height: auto;
+      border-radius: 6px;
+      object-fit: contain;
+    }
+
+    .detail-meta-column {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .detail-criteria-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .detail-criteria-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--purple-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      color: var(--text);
+      transition: border-color 0.2s ease, transform 0.15s ease, background 0.2s ease;
+    }
+
+    .detail-criteria-card.clickable-criteria {
+      cursor: pointer;
+    }
+
+    .detail-criteria-card.clickable-criteria:hover {
+      border-color: var(--turquoise);
+      background: rgba(114, 9, 183, 0.35);
+      transform: translateY(-1px);
+    }
+
+    .detail-criteria-label {
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+    }
+
+    .detail-criteria-value {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--turquoise);
+      word-break: break-word;
+    }
+
+    .detail-criteria-hint {
+      font-size: 0.65rem;
+      color: var(--yellow);
+      opacity: 0.85;
+    }
+
+    .detail-description {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--purple-border);
+      line-height: 1.45;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .detail-awards-section {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .detail-collapsible {
+      border: 1px solid var(--purple-border);
+      border-radius: 8px;
+      background: rgba(31, 12, 72, 0.45);
+      overflow: hidden;
+    }
+
+    .detail-collapsible-header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 12px;
+      background: var(--panel-bg);
+      border: none;
+      border-radius: 0;
+      color: var(--yellow);
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+    }
+
+    .detail-collapsible-header:hover {
+      background: var(--purple-border);
+      color: #fff;
+    }
+
+    .detail-collapsible-body {
+      display: none;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    .detail-collapsible.open .detail-collapsible-body {
+      display: block;
+    }
+
+    .detail-collapsible-arrow {
+      transition: transform 0.2s ease;
+      color: var(--turquoise);
+    }
+
+    .detail-collapsible.open .detail-collapsible-arrow {
+      transform: rotate(180deg);
+    }
+
     .arcade-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -2110,33 +2259,154 @@
       return card;
     }
 
+function toggleDetailCollapsible(elId) {
+      const box = document.getElementById(elId);
+      if (box) box.classList.toggle('open');
+    }
+
+    function syncDropdownFilterSelection(setCollection, listId, toggleId, nameKey, value) {
+      if (!value || value === 'Unknown') return;
+      setCollection.clear();
+      setCollection.add(value);
+      const list = document.getElementById(listId);
+      if (list) {
+        list.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+          cb.checked = (cb.value === value);
+        });
+      }
+      updateDropdownToggleLabel(document.getElementById(toggleId), setCollection, nameKey);
+    }
+
+    function applyCriteriaFilterFromModal(criterion, game) {
+      if (criterion === 'year') {
+        if (!game.year || game.year <= 0) return;
+        const clampedYear = Math.max(1998, Math.min(2026, parseInt(game.year, 10)));
+        const sliderVal = game.year < 1998 ? 0 : (clampedYear - 1998) + 1;
+        yMin.value = sliderVal;
+        yMax.value = sliderVal;
+        updateYearDisplay();
+      } else if (criterion === 'players') {
+        const minP = Math.max(1, Math.min(10, parseInt(game.min_players, 10) || 1));
+        const maxP = Math.max(minP, Math.min(10, parseInt(game.max_players, 10) || minP));
+        pMin.value = minP;
+        pMax.value = maxP;
+        updatePlayerDisplay();
+      } else if (criterion === 'playtime') {
+        const mins = parseInt(game.playing_time, 10);
+        if (isNaN(mins)) return;
+        const snapped = Math.max(0, Math.min(300, Math.round(mins / 15) * 15));
+        tMin.value = snapped;
+        tMax.value = snapped;
+        updateTimeDisplay();
+      } else if (criterion === 'weight') {
+        if (!game.weight || game.weight <= 0) return;
+        const clampedW = Math.max(1.0, Math.min(5.0, parseFloat(game.weight.toFixed(1))));
+        wMin.value = clampedW;
+        wMax.value = clampedW;
+        updateWeightDisplay();
+      } else if (criterion === 'bgg_rating') {
+        if (!game.bgg_rating || game.bgg_rating <= 0) return;
+        const snappedBgg = Math.max(1.0, Math.min(10.0, Math.round(game.bgg_rating * 2) / 2));
+        bMin.value = snappedBgg;
+        bMax.value = snappedBgg;
+        updateBggDisplay();
+      } else if (criterion === 'user_rating') {
+        if (!game.user_rating || game.user_rating <= 0) return;
+        const roundedLuke = Math.max(0, Math.min(10, Math.round(game.user_rating)));
+        lMin.value = roundedLuke;
+        lMax.value = roundedLuke;
+        updateLukeDisplay();
+      } else if (criterion === 'publisher') {
+        if (!game.publisher || game.publisher === 'Unknown') return;
+        syncDropdownFilterSelection(selectedPublishers, 'pub-list', 'pub-toggle', 'Publishers', game.publisher);
+      } else if (criterion === 'designer') {
+        if (!game.designer || game.designer === 'Unknown') return;
+        syncDropdownFilterSelection(selectedDesigners, 'des-list', 'des-toggle', 'Designers', game.designer);
+      }
+
+      closeDetailModal();
+      applyFilters();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     function openDetailModal(game) {
       currentDetailGame = game;
+
+      const playerText = (game.min_players === game.max_players)
+        ? `${game.min_players} Players`
+        : `${game.min_players} - ${game.max_players} Players`;
+
+      const rawTimeStr = String(game.playing_time_raw || '').trim();
+      const playtimeText = rawTimeStr && rawTimeStr !== '0'
+        ? (rawTimeStr.toLowerCase().includes('min') ? rawTimeStr : `${rawTimeStr} mins`)
+        : `${game.playing_time || 0} mins`;
+
+      const criteriaCards = [
+        { key: 'year', label: 'Year', value: game.year > 0 ? String(game.year) : 'N/A', canFilter: game.year > 0 },
+        { key: 'players', label: 'Players', value: playerText, canFilter: true },
+        { key: 'playtime', label: 'Playtime', value: playtimeText, canFilter: !isNaN(parseInt(game.playing_time, 10)) },
+        { key: 'weight', label: 'Weight', value: game.weight > 0 ? `${game.weight.toFixed(1)} / 5.0` : 'N/A', canFilter: game.weight > 0 },
+        { key: 'bgg_rating', label: 'BGG Rating', value: game.bgg_rating > 0 ? game.bgg_rating.toFixed(1) : 'N/A', canFilter: game.bgg_rating > 0 },
+        { key: 'user_rating', label: "Luke's Rating", value: game.user_rating > 0 ? game.user_rating.toFixed(1) : 'N/A', canFilter: game.user_rating > 0 },
+        { key: 'publisher', label: 'Publisher', value: game.publisher || 'Unknown', canFilter: !!(game.publisher && game.publisher !== 'Unknown') },
+        { key: 'designer', label: 'Designer', value: game.designer || 'Unknown', canFilter: !!(game.designer && game.designer !== 'Unknown') },
+      ];
+
+      const criteriaHtml = criteriaCards.map(c => {
+        const clickAttr = c.canFilter
+          ? `onclick="applyCriteriaFilterFromModal('${c.key}', currentDetailGame)" title="Filter by ${c.label}: ${c.value.replace(/"/g, '&quot;')}"`
+          : '';
+        return `
+          <div class="detail-criteria-card ${c.canFilter ? 'clickable-criteria' : ''}" ${clickAttr}>
+            <span class="detail-criteria-label">${c.label}</span>
+            <span class="detail-criteria-value">${c.value}</span>
+            ${c.canFilter ? `<span class="detail-criteria-hint">Click to filter</span>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      const majorList = Array.isArray(game.major_awards) ? game.major_awards : [];
+      const minorList = Array.isArray(game.minor_awards) ? game.minor_awards : [];
+
       let awardsHtml = '';
-      if (game.major_awards && game.major_awards.length > 0) {
-        awardsHtml += `<div style="margin-top:8px;"><strong>Major Awards:</strong> ${game.major_awards.join(', ')}</div>`;
-      }
-      if (game.minor_awards && game.minor_awards.length > 0) {
-        awardsHtml += `<div style="margin-top:4px;"><strong>Minor Awards:</strong> ${game.minor_awards.join(', ')}</div>`;
+      if (majorList.length > 0 || minorList.length > 0) {
+        const majorSection = majorList.length > 0 ? `
+          <div id="detail-major-awards-box" class="detail-collapsible">
+            <button type="button" class="detail-collapsible-header" onclick="toggleDetailCollapsible('detail-major-awards-box')">
+              <span>🏆 Major Awards (${majorList.length})</span>
+              <span class="detail-collapsible-arrow">▼</span>
+            </button>
+            <div class="detail-collapsible-body">${majorList.join(', ')}</div>
+          </div>
+        ` : '';
+
+        const minorSection = minorList.length > 0 ? `
+          <div id="detail-minor-awards-box" class="detail-collapsible">
+            <button type="button" class="detail-collapsible-header" onclick="toggleDetailCollapsible('detail-minor-awards-box')">
+              <span>🎖️ Minor Awards (${minorList.length})</span>
+              <span class="detail-collapsible-arrow">▼</span>
+            </button>
+            <div class="detail-collapsible-body">${minorList.join(', ')}</div>
+          </div>
+        ` : '';
+
+        awardsHtml = `<div class="detail-awards-section">${majorSection}${minorSection}</div>`;
       }
 
       detailModalContent.innerHTML = `
-        <div style="display:flex; gap:16px; flex-wrap:wrap;">
-          <img src="${game.image || game.thumbnail}" style="max-width:180px; height:auto; border-radius:8px; object-fit:contain;" />
-          <div style="flex:1; min-width:200px;">
+        <div class="detail-top-row">
+          <div class="detail-image-box">
+            <img src="${game.image || game.thumbnail || ''}" alt="${(game.title || '').replace(/"/g, '&quot;')}" />
+          </div>
+          <div class="detail-meta-column">
             <div class="modal-title">${game.title}</div>
-            <div><strong>Year:</strong> ${game.year || 'N/A'}</div>
-            <div><strong>Players:</strong> ${game.min_players} - ${game.max_players}</div>
-            <div><strong>Playtime:</strong> ${game.playing_time} mins</div>
-            <div><strong>Weight:</strong> ${game.weight.toFixed(1)} / 5.0</div>
-            <div><strong>BGG Rating:</strong> ${game.bgg_rating ? game.bgg_rating.toFixed(1) : 'N/A'}</div>
-            <div><strong>Luke's Rating:</strong> ${game.user_rating ? game.user_rating.toFixed(1) : 'N/A'}</div>
-            <div><strong>Publisher:</strong> ${game.publisher}</div>
-            <div><strong>Designer:</strong> ${game.designer}</div>
+            <div class="detail-criteria-grid">
+              ${criteriaHtml}
+            </div>
           </div>
         </div>
+        <div class="detail-description">${game.description || 'No description available.'}</div>
         ${awardsHtml}
-        <div style="margin-top:14px; line-height:1.4; font-size:0.9rem; color:var(--text-muted);">${game.description}</div>
       `;
       detailModal.classList.add('open');
     }
