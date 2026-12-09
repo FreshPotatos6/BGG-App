@@ -933,7 +933,7 @@
       color: var(--text-muted);
     }
 
-    .detail-awards-section {
+    .detail-collapsible-list {
       margin-top: 12px;
       display: flex;
       flex-direction: column;
@@ -972,13 +972,37 @@
     .detail-collapsible-body {
       display: none;
       padding: 10px 12px;
-      font-size: 0.85rem;
-      color: var(--text);
-      line-height: 1.4;
     }
 
     .detail-collapsible.open .detail-collapsible-body {
-      display: block;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .detail-tag-btn {
+      background: var(--panel-bg);
+      color: var(--turquoise);
+      border: 1px solid var(--purple-border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .detail-tag-btn:hover {
+      border-color: var(--turquoise);
+      background: var(--purple-border);
+      color: #fff;
+    }
+
+    .detail-tag-btn.active-tag {
+      border: 2px solid var(--turquoise);
+      background: rgba(0, 245, 212, 0.16);
+      color: #fff;
+      box-shadow: 0 0 8px rgba(0, 245, 212, 0.25);
     }
 
     .detail-collapsible-arrow {
@@ -2270,6 +2294,33 @@ function toggleDetailCollapsible(elId) {
       return Number(clamped.toFixed(2));
     }
 
+    function formatGameModeShort(rawMode) {
+      const mode = String(rawMode || '').trim();
+      if (!mode) return 'Comp';
+      if (mode.toLowerCase() === 'competitive') return 'Comp';
+      return mode;
+    }
+
+    function getPlaytimeRangeBounds(game) {
+      const rawStr = String(game.playing_time_raw || '').trim();
+      const nums = rawStr.match(/\d+/g);
+      if (nums && nums.length >= 2) {
+        const a = parseInt(nums[0], 10);
+        const b = parseInt(nums[1], 10);
+        return {
+          min: snapToStep(Math.min(a, b), 15, 0, 300),
+          max: snapToStep(Math.max(a, b), 15, 0, 300),
+        };
+      }
+
+      const mins = parseInt(game.playing_time, 10);
+      if (isNaN(mins)) return null;
+      return {
+        min: snapToStep(mins - 15, 15, 0, 300),
+        max: snapToStep(mins + 15, 15, 0, 300),
+      };
+    }
+
     function getYearSliderBoundsForGame(year) {
       const y = parseInt(year, 10);
       if (!y || y <= 0) return null;
@@ -2279,11 +2330,11 @@ function toggleDetailCollapsible(elId) {
     }
 
     function getCriteriaFilterState(criterion, game) {
-      if (criterion === 'year') {
-        const bounds = getYearSliderBoundsForGame(game.year);
-        if (!bounds) return { canFilter: false, isActive: false };
-        const isActive = parseInt(yMin.value, 10) === bounds.min && parseInt(yMax.value, 10) === bounds.max;
-        return { canFilter: true, isActive, ...bounds };
+      if (criterion === 'game_mode') {
+        const mode = String(game.game_mode || '').trim();
+        if (!mode) return { canFilter: false, isActive: false };
+        const isActive = selectedStyles.size === 1 && selectedStyles.has(mode);
+        return { canFilter: true, isActive, value: mode };
       }
 
       if (criterion === 'players') {
@@ -2293,14 +2344,6 @@ function toggleDetailCollapsible(elId) {
         return { canFilter: true, isActive, min: minP, max: maxP };
       }
 
-      if (criterion === 'playtime') {
-        const mins = parseInt(game.playing_time, 10);
-        if (isNaN(mins)) return { canFilter: false, isActive: false };
-        const snapped = snapToStep(mins, 15, 0, 300);
-        const isActive = parseInt(tMin.value, 10) === snapped && parseInt(tMax.value, 10) === snapped;
-        return { canFilter: true, isActive, min: snapped, max: snapped };
-      }
-
       if (criterion === 'weight') {
         if (!game.weight || game.weight <= 0) return { canFilter: false, isActive: false };
         const center = parseFloat(game.weight);
@@ -2308,6 +2351,13 @@ function toggleDetailCollapsible(elId) {
         const maxW = snapToStep(center + 0.5, 0.1, 1.0, 5.0);
         const isActive = Math.abs(parseFloat(wMin.value) - minW) < 0.001 && Math.abs(parseFloat(wMax.value) - maxW) < 0.001;
         return { canFilter: true, isActive, min: minW, max: maxW };
+      }
+
+      if (criterion === 'playtime') {
+        const bounds = getPlaytimeRangeBounds(game);
+        if (!bounds) return { canFilter: false, isActive: false };
+        const isActive = parseInt(tMin.value, 10) === bounds.min && parseInt(tMax.value, 10) === bounds.max;
+        return { canFilter: true, isActive, ...bounds };
       }
 
       if (criterion === 'bgg_rating') {
@@ -2321,11 +2371,16 @@ function toggleDetailCollapsible(elId) {
 
       if (criterion === 'user_rating') {
         if (!game.user_rating || game.user_rating <= 0) return { canFilter: false, isActive: false };
-        const center = parseFloat(game.user_rating);
-        const minL = snapToStep(center - 0.5, 1, 0, 10);
-        const maxL = snapToStep(center + 0.5, 1, 0, 10);
-        const isActive = Math.abs(parseFloat(lMin.value) - minL) < 0.001 && Math.abs(parseFloat(lMax.value) - maxL) < 0.001;
-        return { canFilter: true, isActive, min: minL, max: maxL };
+        const exact = snapToStep(parseFloat(game.user_rating), 1, 0, 10);
+        const isActive = Math.abs(parseFloat(lMin.value) - exact) < 0.001 && Math.abs(parseFloat(lMax.value) - exact) < 0.001;
+        return { canFilter: true, isActive, min: exact, max: exact };
+      }
+
+      if (criterion === 'year') {
+        const bounds = getYearSliderBoundsForGame(game.year);
+        if (!bounds) return { canFilter: false, isActive: false };
+        const isActive = parseInt(yMin.value, 10) === bounds.min && parseInt(yMax.value, 10) === bounds.max;
+        return { canFilter: true, isActive, ...bounds };
       }
 
       if (criterion === 'publisher') {
@@ -2340,7 +2395,21 @@ function toggleDetailCollapsible(elId) {
         return { canFilter: true, isActive, value: game.designer };
       }
 
+      if (criterion === 'artist') {
+        if (!game.artist || game.artist === 'Unknown') return { canFilter: false, isActive: false };
+        const isActive = selectedArtists.size === 1 && selectedArtists.has(game.artist);
+        return { canFilter: true, isActive, value: game.artist };
+      }
+
       return { canFilter: false, isActive: false };
+    }
+
+    function setStyleSelection(modeOrNull) {
+      selectedStyles.clear();
+      if (modeOrNull) selectedStyles.add(modeOrNull);
+      document.querySelectorAll('#style-list input[type="checkbox"]').forEach(cb => {
+        cb.checked = modeOrNull ? (cb.value === modeOrNull) : false;
+      });
     }
 
     function setDropdownSelection(setCollection, listId, toggleId, nameKey, valueOrNull) {
@@ -2361,22 +2430,20 @@ function toggleDetailCollapsible(elId) {
 
       const turningOff = state.isActive;
 
-      if (criterion === 'year') {
-        yMin.value = turningOff ? 0 : state.min;
-        yMax.value = turningOff ? 28 : state.max;
-        updateYearDisplay();
+      if (criterion === 'game_mode') {
+        setStyleSelection(turningOff ? null : state.value);
       } else if (criterion === 'players') {
         pMin.value = turningOff ? 1 : state.min;
         pMax.value = turningOff ? 10 : state.max;
         updatePlayerDisplay();
-      } else if (criterion === 'playtime') {
-        tMin.value = turningOff ? 0 : state.min;
-        tMax.value = turningOff ? 300 : state.max;
-        updateTimeDisplay();
       } else if (criterion === 'weight') {
         wMin.value = turningOff ? 1.0 : state.min;
         wMax.value = turningOff ? 5.0 : state.max;
         updateWeightDisplay();
+      } else if (criterion === 'playtime') {
+        tMin.value = turningOff ? 0 : state.min;
+        tMax.value = turningOff ? 300 : state.max;
+        updateTimeDisplay();
       } else if (criterion === 'bgg_rating') {
         bMin.value = turningOff ? 1 : state.min;
         bMax.value = turningOff ? 10 : state.max;
@@ -2385,10 +2452,16 @@ function toggleDetailCollapsible(elId) {
         lMin.value = turningOff ? 0 : state.min;
         lMax.value = turningOff ? 10 : state.max;
         updateLukeDisplay();
+      } else if (criterion === 'year') {
+        yMin.value = turningOff ? 0 : state.min;
+        yMax.value = turningOff ? 28 : state.max;
+        updateYearDisplay();
       } else if (criterion === 'publisher') {
         setDropdownSelection(selectedPublishers, 'pub-list', 'pub-toggle', 'Publishers', turningOff ? null : state.value);
       } else if (criterion === 'designer') {
         setDropdownSelection(selectedDesigners, 'des-list', 'des-toggle', 'Designers', turningOff ? null : state.value);
+      } else if (criterion === 'artist') {
+        setDropdownSelection(selectedArtists, 'art-list', 'art-toggle', 'Artists', turningOff ? null : state.value);
       }
 
       closeDetailModal();
@@ -2396,12 +2469,59 @@ function toggleDetailCollapsible(elId) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    function toggleDetailTagFilter(groupType, tagValue) {
+      const config = {
+        themes: { set: selectedThemes, listId: 'theme-list', toggleId: 'theme-toggle', name: 'Themes' },
+        categories: { set: selectedCategories, listId: 'cat-list', toggleId: 'cat-toggle', name: 'Categories' },
+        mechanics: { set: selectedMechanics, listId: 'mech-list', toggleId: 'mech-toggle', name: 'Mechanics' },
+        artists: { set: selectedArtists, listId: 'art-list', toggleId: 'art-toggle', name: 'Artists' },
+        major_awards: { set: selectedMajorAwards, listId: 'major-award-list', toggleId: 'major-award-toggle', name: 'Major Awards' },
+        minor_awards: { set: selectedMinorAwards, listId: 'minor-award-list', toggleId: 'minor-award-toggle', name: 'Minor Awards' },
+      }[groupType];
+
+      if (!config || !tagValue) return;
+
+      const isCurrentlyOnlyThis = config.set.size === 1 && config.set.has(tagValue);
+      setDropdownSelection(
+        config.set,
+        config.listId,
+        config.toggleId,
+        config.name,
+        isCurrentlyOnlyThis ? null : tagValue
+      );
+
+      closeDetailModal();
+      applyFilters();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderCollapsibleTagSection(boxId, titleText, groupType, items, activeSet) {
+      const list = Array.isArray(items) ? items.filter(Boolean) : [];
+      if (list.length === 0) return '';
+
+      const tagsHtml = list.map(item => {
+        const escapedVal = String(item).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        const isActive = activeSet && activeSet.has(item);
+        return `<button type="button" class="detail-tag-btn ${isActive ? 'active-tag' : ''}" onclick="toggleDetailTagFilter('${groupType}', '${escapedVal}')">${item}</button>`;
+      }).join('');
+
+      return `
+        <div id="${boxId}" class="detail-collapsible">
+          <button type="button" class="detail-collapsible-header" onclick="toggleDetailCollapsible('${boxId}')">
+            <span>${titleText} (${list.length})</span>
+            <span class="detail-collapsible-arrow">▼</span>
+          </button>
+          <div class="detail-collapsible-body">${tagsHtml}</div>
+        </div>
+      `;
+    }
+
     function openDetailModal(game) {
       currentDetailGame = game;
 
       const playerText = (game.min_players === game.max_players)
-        ? `${game.min_players} Players`
-        : `${game.min_players} - ${game.max_players} Players`;
+        ? `${game.min_players}`
+        : `${game.min_players}-${game.max_players}`;
 
       const rawTimeStr = String(game.playing_time_raw || '').trim();
       const playtimeText = rawTimeStr && rawTimeStr !== '0'
@@ -2409,14 +2529,16 @@ function toggleDetailCollapsible(elId) {
         : `${game.playing_time || 0} mins`;
 
       const criteriaCards = [
-        { key: 'year', label: 'Year', value: game.year > 0 ? String(game.year) : 'N/A' },
+        { key: 'game_mode', label: 'Game Mode', value: formatGameModeShort(game.game_mode) },
         { key: 'players', label: 'Players', value: playerText },
-        { key: 'playtime', label: 'Playtime', value: playtimeText },
         { key: 'weight', label: 'Weight', value: game.weight > 0 ? game.weight.toFixed(1) : 'N/A' },
+        { key: 'playtime', label: 'Play Time', value: playtimeText },
         { key: 'bgg_rating', label: 'BGG Rating', value: game.bgg_rating > 0 ? game.bgg_rating.toFixed(1) : 'N/A' },
         { key: 'user_rating', label: "Luke's Rating", value: game.user_rating > 0 ? game.user_rating.toFixed(1) : 'N/A' },
+        { key: 'year', label: 'Year', value: game.year > 0 ? String(game.year) : 'N/A' },
         { key: 'publisher', label: 'Publisher', value: game.publisher || 'Unknown' },
         { key: 'designer', label: 'Designer', value: game.designer || 'Unknown' },
+        { key: 'artist', label: 'Artist', value: game.artist || 'Unknown' },
       ];
 
       const criteriaHtml = criteriaCards.map(c => {
@@ -2437,33 +2559,13 @@ function toggleDetailCollapsible(elId) {
         `;
       }).join('');
 
-      const majorList = Array.isArray(game.major_awards) ? game.major_awards : [];
-      const minorList = Array.isArray(game.minor_awards) ? game.minor_awards : [];
-
-      let awardsHtml = '';
-      if (majorList.length > 0 || minorList.length > 0) {
-        const majorSection = majorList.length > 0 ? `
-          <div id="detail-major-awards-box" class="detail-collapsible">
-            <button type="button" class="detail-collapsible-header" onclick="toggleDetailCollapsible('detail-major-awards-box')">
-              <span>🏆 Major Awards (${majorList.length})</span>
-              <span class="detail-collapsible-arrow">▼</span>
-            </button>
-            <div class="detail-collapsible-body">${majorList.join(', ')}</div>
-          </div>
-        ` : '';
-
-        const minorSection = minorList.length > 0 ? `
-          <div id="detail-minor-awards-box" class="detail-collapsible">
-            <button type="button" class="detail-collapsible-header" onclick="toggleDetailCollapsible('detail-minor-awards-box')">
-              <span>🎖️ Minor Awards (${minorList.length})</span>
-              <span class="detail-collapsible-arrow">▼</span>
-            </button>
-            <div class="detail-collapsible-body">${minorList.join(', ')}</div>
-          </div>
-        ` : '';
-
-        awardsHtml = `<div class="detail-awards-section">${majorSection}${minorSection}</div>`;
-      }
+      const sectionsHtml = [
+        renderCollapsibleTagSection('detail-themes-box', '🎨 Themes', 'themes', game.themes, selectedThemes),
+        renderCollapsibleTagSection('detail-categories-box', '🏷️ Categories', 'categories', game.categories, selectedCategories),
+        renderCollapsibleTagSection('detail-mechanics-box', '⚙️ Mechanics', 'mechanics', game.mechanics, selectedMechanics),
+        renderCollapsibleTagSection('detail-major-awards-box', '🏆 Major Awards', 'major_awards', game.major_awards, selectedMajorAwards),
+        renderCollapsibleTagSection('detail-minor-awards-box', '🎖️ Minor Awards', 'minor_awards', game.minor_awards, selectedMinorAwards),
+      ].filter(Boolean).join('');
 
       detailModalContent.innerHTML = `
         <div class="detail-top-row">
@@ -2478,7 +2580,7 @@ function toggleDetailCollapsible(elId) {
           </div>
         </div>
         <div class="detail-description">${game.description || 'No description available.'}</div>
-        ${awardsHtml}
+        ${sectionsHtml ? `<div class="detail-collapsible-list">${sectionsHtml}</div>` : ''}
       `;
       detailModal.classList.add('open');
     }
