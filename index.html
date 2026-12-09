@@ -879,9 +879,31 @@
       margin-top: 8px;
     }
 
-    @media (max-width: 520px) {
+@media (max-width: 560px) {
+      .detail-image-box {
+        flex: 1 1 100%;
+      }
+
+      .detail-meta-column {
+        flex: 1 1 100%;
+        min-width: 0;
+      }
+
       .detail-criteria-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .detail-criteria-card {
+        padding: 6px 6px;
+      }
+
+      .detail-criteria-label {
+        font-size: 0.58rem;
+      }
+
+      .detail-criteria-value {
+        font-size: 0.74rem;
       }
     }
 
