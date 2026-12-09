@@ -869,21 +869,27 @@
 
     .detail-meta-column {
       flex: 1;
-      min-width: 220px;
+      min-width: 240px;
     }
 
     .detail-criteria-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
       margin-top: 8px;
+    }
+
+    @media (max-width: 520px) {
+      .detail-criteria-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
 
     .detail-criteria-card {
       background: var(--panel-bg);
       border: 1px solid var(--purple-border);
       border-radius: 8px;
-      padding: 8px 10px;
+      padding: 8px 9px;
       text-align: left;
       display: flex;
       flex-direction: column;
@@ -910,15 +916,15 @@
     }
 
     .detail-criteria-label {
-      font-size: 0.68rem;
+      font-size: 0.66rem;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.6px;
+      letter-spacing: 0.5px;
       color: var(--text-muted);
     }
 
     .detail-criteria-value {
-      font-size: 0.88rem;
+      font-size: 0.84rem;
       font-weight: 800;
       color: var(--turquoise);
       word-break: break-word;
@@ -2269,7 +2275,7 @@
       stats.className = 'game-stats';
       stats.innerHTML = `
         <div class="stat-badge">👥 ${game.min_players === game.max_players ? game.min_players : game.min_players + '-' + game.max_players}</div>
-        <div class="stat-badge">⏱️ ${game.playing_time}m</div>
+        <div class="stat-badge">⏱️ ${game.playing_time}</div>
         <div class="stat-badge">⚖️ ${game.weight.toFixed(1)}</div>
         <div class="stat-badge">📅 ${game.year || 'N/A'}</div>
       `;
@@ -2299,6 +2305,16 @@ function toggleDetailCollapsible(elId) {
       if (!mode) return 'Comp';
       if (mode.toLowerCase() === 'competitive') return 'Comp';
       return mode;
+    }
+
+    function splitNamesList(rawVal) {
+      if (Array.isArray(rawVal)) {
+        return rawVal.flatMap(v => String(v || '').split(',').map(s => s.trim())).filter(v => v && v !== 'Unknown');
+      }
+      return String(rawVal || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(v => v && v !== 'Unknown');
     }
 
     function getPlaytimeRangeBounds(game) {
@@ -2344,15 +2360,6 @@ function toggleDetailCollapsible(elId) {
         return { canFilter: true, isActive, min: minP, max: maxP };
       }
 
-      if (criterion === 'weight') {
-        if (!game.weight || game.weight <= 0) return { canFilter: false, isActive: false };
-        const center = parseFloat(game.weight);
-        const minW = snapToStep(center - 0.5, 0.1, 1.0, 5.0);
-        const maxW = snapToStep(center + 0.5, 0.1, 1.0, 5.0);
-        const isActive = Math.abs(parseFloat(wMin.value) - minW) < 0.001 && Math.abs(parseFloat(wMax.value) - maxW) < 0.001;
-        return { canFilter: true, isActive, min: minW, max: maxW };
-      }
-
       if (criterion === 'playtime') {
         const bounds = getPlaytimeRangeBounds(game);
         if (!bounds) return { canFilter: false, isActive: false };
@@ -2367,6 +2374,15 @@ function toggleDetailCollapsible(elId) {
         const maxB = snapToStep(center + 0.5, 0.5, 1.0, 10.0);
         const isActive = Math.abs(parseFloat(bMin.value) - minB) < 0.001 && Math.abs(parseFloat(bMax.value) - maxB) < 0.001;
         return { canFilter: true, isActive, min: minB, max: maxB };
+      }
+
+      if (criterion === 'weight') {
+        if (!game.weight || game.weight <= 0) return { canFilter: false, isActive: false };
+        const center = parseFloat(game.weight);
+        const minW = snapToStep(center - 0.5, 0.1, 1.0, 5.0);
+        const maxW = snapToStep(center + 0.5, 0.1, 1.0, 5.0);
+        const isActive = Math.abs(parseFloat(wMin.value) - minW) < 0.001 && Math.abs(parseFloat(wMax.value) - maxW) < 0.001;
+        return { canFilter: true, isActive, min: minW, max: maxW };
       }
 
       if (criterion === 'user_rating') {
@@ -2390,15 +2406,12 @@ function toggleDetailCollapsible(elId) {
       }
 
       if (criterion === 'designer') {
-        if (!game.designer || game.designer === 'Unknown') return { canFilter: false, isActive: false };
-        const isActive = selectedDesigners.size === 1 && selectedDesigners.has(game.designer);
-        return { canFilter: true, isActive, value: game.designer };
-      }
-
-      if (criterion === 'artist') {
-        if (!game.artist || game.artist === 'Unknown') return { canFilter: false, isActive: false };
-        const isActive = selectedArtists.size === 1 && selectedArtists.has(game.artist);
-        return { canFilter: true, isActive, value: game.artist };
+        const designers = splitNamesList(game.designer);
+        if (designers.length === 0) return { canFilter: false, isActive: false };
+        const isActive =
+          selectedDesigners.size === designers.length &&
+          designers.every(d => selectedDesigners.has(d));
+        return { canFilter: true, isActive, values: designers, displayValue: designers[0] };
       }
 
       return { canFilter: false, isActive: false };
@@ -2412,13 +2425,15 @@ function toggleDetailCollapsible(elId) {
       });
     }
 
-    function setDropdownSelection(setCollection, listId, toggleId, nameKey, valueOrNull) {
+    function setDropdownSelection(setCollection, listId, toggleId, nameKey, valuesArray) {
       setCollection.clear();
-      if (valueOrNull) setCollection.add(valueOrNull);
+      const targetSet = new Set(Array.isArray(valuesArray) ? valuesArray : []);
+      targetSet.forEach(v => setCollection.add(v));
+
       const list = document.getElementById(listId);
       if (list) {
         list.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-          cb.checked = valueOrNull ? (cb.value === valueOrNull) : false;
+          cb.checked = targetSet.has(cb.value);
         });
       }
       updateDropdownToggleLabel(document.getElementById(toggleId), setCollection, nameKey);
@@ -2436,10 +2451,6 @@ function toggleDetailCollapsible(elId) {
         pMin.value = turningOff ? 1 : state.min;
         pMax.value = turningOff ? 10 : state.max;
         updatePlayerDisplay();
-      } else if (criterion === 'weight') {
-        wMin.value = turningOff ? 1.0 : state.min;
-        wMax.value = turningOff ? 5.0 : state.max;
-        updateWeightDisplay();
       } else if (criterion === 'playtime') {
         tMin.value = turningOff ? 0 : state.min;
         tMax.value = turningOff ? 300 : state.max;
@@ -2448,6 +2459,10 @@ function toggleDetailCollapsible(elId) {
         bMin.value = turningOff ? 1 : state.min;
         bMax.value = turningOff ? 10 : state.max;
         updateBggDisplay();
+      } else if (criterion === 'weight') {
+        wMin.value = turningOff ? 1.0 : state.min;
+        wMax.value = turningOff ? 5.0 : state.max;
+        updateWeightDisplay();
       } else if (criterion === 'user_rating') {
         lMin.value = turningOff ? 0 : state.min;
         lMax.value = turningOff ? 10 : state.max;
@@ -2457,11 +2472,9 @@ function toggleDetailCollapsible(elId) {
         yMax.value = turningOff ? 28 : state.max;
         updateYearDisplay();
       } else if (criterion === 'publisher') {
-        setDropdownSelection(selectedPublishers, 'pub-list', 'pub-toggle', 'Publishers', turningOff ? null : state.value);
+        setDropdownSelection(selectedPublishers, 'pub-list', 'pub-toggle', 'Publishers', turningOff ? [] : [state.value]);
       } else if (criterion === 'designer') {
-        setDropdownSelection(selectedDesigners, 'des-list', 'des-toggle', 'Designers', turningOff ? null : state.value);
-      } else if (criterion === 'artist') {
-        setDropdownSelection(selectedArtists, 'art-list', 'art-toggle', 'Artists', turningOff ? null : state.value);
+        setDropdownSelection(selectedDesigners, 'des-list', 'des-toggle', 'Designers', turningOff ? [] : state.values);
       }
 
       closeDetailModal();
@@ -2487,7 +2500,7 @@ function toggleDetailCollapsible(elId) {
         config.listId,
         config.toggleId,
         config.name,
-        isCurrentlyOnlyThis ? null : tagValue
+        isCurrentlyOnlyThis ? [] : [tagValue]
       );
 
       closeDetailModal();
@@ -2500,7 +2513,7 @@ function toggleDetailCollapsible(elId) {
       if (list.length === 0) return '';
 
       const tagsHtml = list.map(item => {
-        const escapedVal = String(item).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        const escapedVal = String(item).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
         const isActive = activeSet && activeSet.has(item);
         return `<button type="button" class="detail-tag-btn ${isActive ? 'active-tag' : ''}" onclick="toggleDetailTagFilter('${groupType}', '${escapedVal}')">${item}</button>`;
       }).join('');
@@ -2528,17 +2541,19 @@ function toggleDetailCollapsible(elId) {
         ? (rawTimeStr.toLowerCase().includes('min') ? rawTimeStr : `${rawTimeStr} mins`)
         : `${game.playing_time || 0} mins`;
 
+      const designerState = getCriteriaFilterState('designer', game);
+      const designerDisplay = designerState.displayValue || 'Unknown';
+
       const criteriaCards = [
         { key: 'game_mode', label: 'Game Mode', value: formatGameModeShort(game.game_mode) },
         { key: 'players', label: 'Players', value: playerText },
-        { key: 'weight', label: 'Weight', value: game.weight > 0 ? game.weight.toFixed(1) : 'N/A' },
         { key: 'playtime', label: 'Play Time', value: playtimeText },
         { key: 'bgg_rating', label: 'BGG Rating', value: game.bgg_rating > 0 ? game.bgg_rating.toFixed(1) : 'N/A' },
+        { key: 'weight', label: 'Weight', value: game.weight > 0 ? game.weight.toFixed(1) : 'N/A' },
         { key: 'user_rating', label: "Luke's Rating", value: game.user_rating > 0 ? game.user_rating.toFixed(1) : 'N/A' },
         { key: 'year', label: 'Year', value: game.year > 0 ? String(game.year) : 'N/A' },
         { key: 'publisher', label: 'Publisher', value: game.publisher || 'Unknown' },
-        { key: 'designer', label: 'Designer', value: game.designer || 'Unknown' },
-        { key: 'artist', label: 'Artist', value: game.artist || 'Unknown' },
+        { key: 'designer', label: 'Designer', value: designerDisplay },
       ];
 
       const criteriaHtml = criteriaCards.map(c => {
@@ -2559,10 +2574,12 @@ function toggleDetailCollapsible(elId) {
         `;
       }).join('');
 
+      const artistTags = splitNamesList(game.artist);
       const sectionsHtml = [
         renderCollapsibleTagSection('detail-themes-box', '🎨 Themes', 'themes', game.themes, selectedThemes),
         renderCollapsibleTagSection('detail-categories-box', '🏷️ Categories', 'categories', game.categories, selectedCategories),
         renderCollapsibleTagSection('detail-mechanics-box', '⚙️ Mechanics', 'mechanics', game.mechanics, selectedMechanics),
+        renderCollapsibleTagSection('detail-artists-box', '🖌️ Artists', 'artists', artistTags, selectedArtists),
         renderCollapsibleTagSection('detail-major-awards-box', '🏆 Major Awards', 'major_awards', game.major_awards, selectedMajorAwards),
         renderCollapsibleTagSection('detail-minor-awards-box', '🎖️ Minor Awards', 'minor_awards', game.minor_awards, selectedMinorAwards),
       ].filter(Boolean).join('');
