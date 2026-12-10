@@ -2233,7 +2233,7 @@
       }
       imgWrapper.appendChild(badgeTopLeft);
 
-      const hasExpansions = rawCollection.some(g => g.is_expansion && String(g.parent_game_id) === String(game.id));
+      const hasExpansions = rawCollection.some(g => g.is_expansion && String(g.parent_game_id) === String(game.title));
       if (hasExpansions) {
         const expBtn = document.createElement('button');
         expBtn.className = 'expansion-icon-btn';
