@@ -2293,13 +2293,30 @@
       title.innerText = game.title;
       content.appendChild(title);
 
+const rawMode = String(game.game_mode || '').trim();
+      const lowerMode = rawMode.toLowerCase();
+      const gameModeText = lowerMode === 'competitive'
+        ? 'Comp'
+        : (rawMode || 'Comp');
+
+      const singleColorFlagSvg = `<svg viewBox="0 0 24 24" width="12" height="12" fill="#ff4d6d" style="vertical-align:-1px;margin-right:2px;"><path d="M5 3h2v18H5V3zm4 1h10.5l-2.2 4.5 2.2 4.5H9V4z"/></svg>`;
+
+      let modeIcon = '🎯';
+      if (lowerMode === 'competitive' || lowerMode === 'comp') {
+        modeIcon = '⚔️';
+      } else if (lowerMode === 'co-op' || lowerMode === 'coop' || lowerMode === 'cooperative') {
+        modeIcon = '🤝';
+      } else if (lowerMode === 'team') {
+        modeIcon = singleColorFlagSvg;
+      }
+
       const stats = document.createElement('div');
       stats.className = 'game-stats';
       stats.innerHTML = `
         <div class="stat-badge">👥 ${game.min_players === game.max_players ? game.min_players : game.min_players + '-' + game.max_players}</div>
-        <div class="stat-badge">⏱️ ${game.playing_time}</div>
+        <div class="stat-badge">⏱️ ${game.playing_time}m</div>
         <div class="stat-badge">⚖️ ${game.weight.toFixed(1)}</div>
-        <div class="stat-badge">📅 ${game.year || 'N/A'}</div>
+        <div class="stat-badge">${modeIcon} ${gameModeText}</div>
       `;
       content.appendChild(stats);
 
