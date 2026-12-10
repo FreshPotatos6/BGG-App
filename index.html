@@ -2233,18 +2233,27 @@
       }
       imgWrapper.appendChild(badgeTopLeft);
 
-      const hasExpansions = rawCollection.some(g => g.is_expansion && String(g.parent_game_id) === String(game.title));
-      if (hasExpansions) {
-        const expBtn = document.createElement('button');
-        expBtn.className = 'expansion-icon-btn';
-        expBtn.title = 'View Expansions';
-        expBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>`;
-        expBtn.onclick = (e) => {
-          e.stopPropagation();
-          card.classList.toggle('show-expansions');
-        };
-        imgWrapper.appendChild(expBtn);
-      }
+const normalizeKey = (val) => String(val ?? '').trim().toLowerCase();
+
+const baseTitleKey = normalizeKey(game.title);
+const gameExpansions = baseTitleKey
+  ? rawCollection.filter(g => {
+      const parentTitleKey = normalizeKey(g.parent_game_id);
+      return parentTitleKey && parentTitleKey === baseTitleKey && normalizeKey(g.title) !== baseTitleKey;
+    })
+  : [];
+
+if (gameExpansions.length > 0) {
+  const expBtn = document.createElement('button');
+  expBtn.className = 'expansion-icon-btn';
+  expBtn.title = `View Expansions (${gameExpansions.length})`;
+  expBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>`;
+  expBtn.onclick = (e) => {
+    e.stopPropagation();
+    card.classList.toggle('show-expansions');
+  };
+  imgWrapper.appendChild(expBtn);
+}
       
 const majorAwardsClean = Array.isArray(game.major_awards)
         ? game.major_awards.map(a => String(a || '').trim()).filter(a => a && a.toLowerCase() !== 'none')
