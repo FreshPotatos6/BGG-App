@@ -693,15 +693,16 @@
       border-top: 1px solid var(--yellow);
     }
 
-    .stat-badge {
-      background: var(--panel-bg);
-      color: var(--turquoise);
-      padding: 4px 6px;
-      border-radius: 4px;
-      text-align: center;
-      font-weight: 600;
-      border: 1px solid var(--purple-border);
-    }
+.stat-badge {
+  background: var(--panel-bg);
+  color: var(--turquoise);
+  padding: 4px 6px;
+  border-radius: 4px;
+  text-align: center;
+  font-weight: 600;
+  border: 1px solid var(--purple-border);
+  white-space: nowrap;
+}
 
     .expansions-overlay {
       display: none;
@@ -880,7 +881,17 @@
     }
 
 @media (max-width: 560px) {
-      .detail-image-box {
+      .game-stats {
+    gap: 4px;
+  }
+
+  .stat-badge {
+    font-size: 0.72rem;
+    padding: 3px 5px;
+  }
+}
+  
+  .detail-image-box {
         flex: 1 1 100%;
       }
 
@@ -2318,15 +2329,14 @@
         ? 'vs'
         : (rawMode || 'vs');
 
-      const singleColorFlagSvg = `<svg viewBox="0 0 24 24" width="12" height="12" fill="#ff4d6d" style="vertical-align:-1px;margin-right:2px;"><path d="M5 3h2v18H5V3zm4 1h10.5l-2.2 4.5 2.2 4.5H9V4z"/></svg>`;
-
+     
       let modeIcon = '🎯';
       if (lowerMode === 'competitive' || lowerMode === 'vs' || lowerMode === 'vs.') {
         modeIcon = '⚔️';
       } else if (lowerMode === 'co-op' || lowerMode === 'coop' || lowerMode === 'cooperative') {
         modeIcon = '🤝';
       } else if (lowerMode === 'team') {
-        modeIcon = singleColorFlagSvg;
+        modeIcon = '🚩';
       }
 
       const stats = document.createElement('div');
