@@ -2205,7 +2205,7 @@
       grid.appendChild(rowDiv);
     }
 
-    function createGameCard(game) {
+ function createGameCard(game) {
       const card = document.createElement('div');
       card.className = 'game-card';
       if (game.user_rating >= 8.0 || game.bgg_rating >= 8.0) card.classList.add('top-rated');
@@ -2233,29 +2233,29 @@
       }
       imgWrapper.appendChild(badgeTopLeft);
 
-const normalizeKey = (val) => String(val ?? '').trim().toLowerCase();
+      const normalizeKey = (val) => String(val ?? '').trim().toLowerCase();
 
-const baseTitleKey = normalizeKey(game.title);
-const gameExpansions = baseTitleKey
-  ? rawCollection.filter(g => {
-      const parentTitleKey = normalizeKey(g.parent_game_id);
-      return parentTitleKey && parentTitleKey === baseTitleKey && normalizeKey(g.title) !== baseTitleKey;
-    })
-  : [];
+      const baseTitleKey = normalizeKey(game.title);
+      const gameExpansions = baseTitleKey
+        ? rawCollection.filter(g => {
+            const parentTitleKey = normalizeKey(g.parent_game_id);
+            return parentTitleKey && parentTitleKey === baseTitleKey && normalizeKey(g.title) !== baseTitleKey;
+          })
+        : [];
 
-if (gameExpansions.length > 0) {
-  const expBtn = document.createElement('button');
-  expBtn.className = 'expansion-icon-btn';
-  expBtn.title = `View Expansions (${gameExpansions.length})`;
-  expBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>`;
-  expBtn.onclick = (e) => {
-    e.stopPropagation();
-    card.classList.toggle('show-expansions');
-  };
-  imgWrapper.appendChild(expBtn);
-}
-      
-const majorAwardsClean = Array.isArray(game.major_awards)
+      if (gameExpansions.length > 0) {
+        const expBtn = document.createElement('button');
+        expBtn.className = 'expansion-icon-btn';
+        expBtn.title = `View Expansions (${gameExpansions.length})`;
+        expBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>`;
+        expBtn.onclick = (e) => {
+          e.stopPropagation();
+          card.classList.toggle('show-expansions');
+        };
+        imgWrapper.appendChild(expBtn);
+      }
+
+      const majorAwardsClean = Array.isArray(game.major_awards)
         ? game.major_awards.map(a => String(a || '').trim()).filter(a => a && a.toLowerCase() !== 'none')
         : [];
 
@@ -2275,11 +2275,12 @@ const majorAwardsClean = Array.isArray(game.major_awards)
 
       const overlay = document.createElement('div');
       overlay.className = 'expansions-overlay';
-      
+      overlay.onclick = (e) => e.stopPropagation();
+
       const expHeader = document.createElement('div');
       expHeader.className = 'expansions-header';
-      expHeader.innerHTML = `<span>Expansions</span>`;
-      
+      expHeader.innerHTML = `<span>Expansions (${gameExpansions.length})</span>`;
+
       const closeExpBtn = document.createElement('button');
       closeExpBtn.className = 'expansion-close-btn';
       closeExpBtn.innerText = '✕ Close';
@@ -2290,11 +2291,15 @@ const majorAwardsClean = Array.isArray(game.major_awards)
       expHeader.appendChild(closeExpBtn);
       overlay.appendChild(expHeader);
 
-      const childExpansions = rawCollection.filter(g => g.is_expansion && String(g.parent_game_id) === String(game.id));
-      childExpansions.forEach(exp => {
+      gameExpansions.forEach(exp => {
         const expDiv = document.createElement('div');
         expDiv.className = 'expansion-item';
         expDiv.innerHTML = `<div class="expansion-title">${exp.title}</div><div style="color:var(--text-muted);">${exp.year ? exp.year : ''}</div>`;
+        expDiv.onclick = (e) => {
+          e.stopPropagation();
+          card.classList.remove('show-expansions');
+          openDetailModal(exp);
+        };
         overlay.appendChild(expDiv);
       });
       imgWrapper.appendChild(overlay);
@@ -2307,7 +2312,7 @@ const majorAwardsClean = Array.isArray(game.major_awards)
       title.innerText = game.title;
       content.appendChild(title);
 
-const rawMode = String(game.game_mode || '').trim();
+      const rawMode = String(game.game_mode || '').trim();
       const lowerMode = rawMode.toLowerCase();
       const gameModeText = lowerMode === 'competitive'
         ? 'vs'
@@ -2316,7 +2321,7 @@ const rawMode = String(game.game_mode || '').trim();
       const singleColorFlagSvg = `<svg viewBox="0 0 24 24" width="12" height="12" fill="#ff4d6d" style="vertical-align:-1px;margin-right:2px;"><path d="M5 3h2v18H5V3zm4 1h10.5l-2.2 4.5 2.2 4.5H9V4z"/></svg>`;
 
       let modeIcon = '🎯';
-      if (lowerMode === 'competitive' || lowerMode === 'vs.') {
+      if (lowerMode === 'competitive' || lowerMode === 'vs' || lowerMode === 'vs.') {
         modeIcon = '⚔️';
       } else if (lowerMode === 'co-op' || lowerMode === 'coop' || lowerMode === 'cooperative') {
         modeIcon = '🤝';
@@ -2340,7 +2345,7 @@ const rawMode = String(game.game_mode || '').trim();
       card.addEventListener('click', () => openDetailModal(game));
 
       return card;
-    }
+  }
 
 function toggleDetailCollapsible(elId) {
       const box = document.getElementById(elId);
